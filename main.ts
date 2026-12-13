@@ -1,6 +1,7 @@
 // Dawnlight Angler — hand-in program (Node 22, standard library only).
 // The game itself is the static site under game/: a canvas fishing game with seeded days,
-// ten species, three spots, rods, bait, tension fights, a catch log and a harbor shop.
+// twelve species, four spots, aimed casts into depth bands, per-species tension fights,
+// daily quests, catch streaks, a catch log and a harbor shop.
 // This program copies game/ and screenshots/ beside this file into the output directory
 // (/output in the grader, MAKEFUN_OUTPUT_DIR elsewhere) and writes dossier.json with the
 // kit's buildDossier, so the dossier matches the library's own rebuild byte for byte.

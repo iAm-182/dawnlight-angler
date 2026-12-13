@@ -7,17 +7,22 @@
 A complete fishing game for the browser: cast far, read the bite, hold the green band.
 Entered in the make.fun bounty [best-fishing-game-20261213-1200](https://make.fun/bounty/best-fishing-game-20261213-1200).
 
-- **Cast** — hold mouse or Space to charge, release to throw. Farther casts reach deeper
-  water, where heavier fish live.
-- **Bite** — nibbles dip the bobber a little; a real bite slams it under with a splash.
+- **Cast** — aim left and right with the mouse or A/D, hold to charge, release to throw.
+  The water shows its depth bands and the fish holding each one; every spot's bands sit
+  at different ranges, so where you land matters as much as how far.
+- **Bite** — watch the fish swim in under the surface, coloured by species. Nibbles dip
+  the bobber a little; a real bite slams it under with a splash and expanding rings.
   Hooking a nibble scares the fish away.
-- **Fight** — reel to keep line tension in the green band. Surges are telegraphed;
-  ease off in the red or the line snaps, and too much slack lets the fish shake free.
-- **Days** — dawn to dusk in about three minutes. Species favour phases of the day,
-  weather changes bite rates, and ten species from Glass Minnow to the legendary
+- **Fight** — every species fights its own way, each with a readable tell: pike surge,
+  eels and catfish dive, koi and darters zigzag. Reel to keep tension in the green band —
+  the line itself changes colour with tension — and chain catches for streak bonuses.
+- **Days and quests** — dawn to nightfall in about three minutes. Species favour phases
+  of the day (the Lantern Goby rises only after dark), weather changes bite rates, three
+  harbor quests rotate daily, and twelve species from Glass Minnow to the legendary
   Golden Bramblefish fill the catch log.
 - **Harbor shop** — sell the day's catch, then buy rods, bait, creels and new spots
-  (Misty Pier, Reed Marsh, Deep Ledge). Earn 4,000 lifetime coins to become Harbor Master.
+  (Misty Pier, Reed Marsh, Deep Ledge, and the lantern-lit Sunken Wreck). Earn 4,000
+  lifetime coins to become Harbor Master.
 
 ## Run it
 
@@ -31,9 +36,14 @@ and writes `out/dossier.json` with the kit's `buildDossier`.
 
 ## Layout
 
-- `game/src/config.js` — species, spots, rods, bait, fight tuning
-- `game/src/world.js` — simulation: casting, bites, fights, days, weather
-- `game/src/render.js` — canvas drawing: sky, water, fish, angler, panels
+- `game/src/config.js` — species body plans, spots, rods, bait, fight tuning
+- `game/src/quests.js` — daily quest dealing, progress and rewards
+- `game/src/world.js` — simulation: aimed casts, bites, pattern fights, days, weather
+- `game/src/render.js` — scene composition: dock, angler, line, particles
+- `game/src/render-sky.js` — sky, sun and moon, birds, harbor silhouette
+- `game/src/render-water.js` — water, depth bands, underwater fish, spot scenery
+- `game/src/render-fish.js` — species-distinct fish bodies
+- `game/src/render-panels.js` — HUD, quest strip, catch log, tension meter, shop
 - `game/src/audio.js` — generated WebAudio effects and ambience
 - `game/src/input.js` — keyboard and mouse
 - `game/src/shots.js` — deterministic screenshot scenes

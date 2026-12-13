@@ -1,5 +1,6 @@
 // Dawnlight Angler — entry point. Wires input, sound, simulation and drawing into one loop,
-// routes presses by game mode (cast, hook, reel, shop, next day), and stages screenshot scenes.
+// routes presses by game mode (aim, cast, hook, reel, shop, next day), scales the mouse
+// into view pixels for aiming, and stages screenshot scenes.
 
 import { VIEW } from './config.js';
 import { MODE, beginCharge, createGame, nextDay, releaseCast, shopBuy, splash, startDay, stepWorld, tryHook, say } from './world.js';
@@ -36,7 +37,7 @@ function shopKeys() {
   const map = [
     ['Digit1', 'rod', 0], ['Digit2', 'rod', 1], ['Digit3', 'rod', 2], ['Digit4', 'rod', 3],
     ['Digit5', 'bait', 0], ['Digit6', 'bait', 1], ['Digit7', 'bait', 2], ['Digit8', 'bait', 3],
-    ['KeyQ', 'spot', 0], ['KeyW', 'spot', 1], ['KeyE', 'spot', 2],
+    ['KeyQ', 'spot', 0], ['KeyW', 'spot', 1], ['KeyE', 'spot', 2], ['KeyR', 'spot', 3],
     ['KeyA', 'creel', 0], ['KeyS', 'creel', 1], ['KeyD', 'creel', 2],
   ];
   for (const [code, kind, index] of map) {
@@ -93,7 +94,7 @@ function soundEvents(dt) {
     reelClickTimer -= dt;
     if (reelClickTimer <= 0) { playReelClick(); reelClickTimer = 0.09; }
   }
-  if (game.fight && game.fight.surgeWarn > 0.4 && game.fight.surgeWarn < 0.45) playSurge();
+  if (game.fight && game.fight.patternState === 'tell' && game.fight.tellTimer > 0.42) playSurge();
   if (game.mode !== lastMode) {
     if (game.mode === MODE.CAUGHT && game.lastCatch) playCatch(game.lastCatch.species.rarity <= 2.5);
     if (lastMode === MODE.FIGHT && game.mode === MODE.AIM) playSnap();
@@ -105,9 +106,9 @@ function soundEvents(dt) {
 
 function describe() {
   if (game.mode === MODE.TITLE) return 'Dawnlight Angler title screen. Click or press Enter to fish.';
-  if (game.mode === MODE.AIM) return `Day ${game.day}. Hold to charge a cast. Creel holds ${game.creel.length} fish.`;
-  if (game.mode === MODE.WAITING) return game.biteWindow > 0 ? 'Bite! Click now to hook.' : 'Bobber on the water. Wait for the big dip.';
-  if (game.mode === MODE.FIGHT && game.fight) return `Fighting a ${game.fight.species.name}. Tension ${Math.round(game.fight.tension)}. Keep it in the green band.`;
+  if (game.mode === MODE.AIM) return `Day ${game.day}. Aim with the mouse or A and D keys, hold to charge a cast. Creel holds ${game.creel.length} fish. Streak ${game.streak}.`;
+  if (game.mode === MODE.WAITING) return game.biteWindow > 0 ? 'Bite! Click now to hook.' : 'Bobber on the water. A fish is approaching the bait. Wait for the big dip.';
+  if (game.mode === MODE.FIGHT && game.fight) return `Fighting a ${game.fight.species.name}. Tension ${Math.round(game.fight.tension)}. Its pattern is ${game.fight.pattern}${game.fight.patternState === 'tell' ? ' — the tell is showing' : ''}. Keep tension in the green band.`;
   if (game.mode === MODE.CAUGHT && game.lastCatch) return `Caught a ${game.lastCatch.species.name}, ${game.lastCatch.kg.toFixed(2)} kilograms, worth ${game.lastCatch.value} coins.`;
   if (game.mode === MODE.SHOP) return `Harbor shop. You have ${game.coins} coins. Press Enter for the next day.`;
   return 'Dawnlight Angler.';
@@ -119,7 +120,9 @@ function frame(now) {
   last = now;
   if (!frozen) {
     handlePresses();
-    stepWorld(game, dt, input);
+    // The canvas fills the window, so scale the mouse into view pixels for aiming.
+    const viewInput = { ...input, pointerX: input.pointerX * (VIEW.width / Math.max(1, canvas.clientWidth)) };
+    stepWorld(game, dt, viewInput);
     soundEvents(dt);
     announce(describe());
   } else {
@@ -130,5 +133,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// Exposed for local play-testing in the browser console; the game needs nothing from it.
+window.dawnlightGame = game;
 
 export { game };
