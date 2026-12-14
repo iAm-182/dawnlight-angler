@@ -1,7 +1,8 @@
-// Screenshot scenes behind ?shot=fight|bite|catch|shop. Each scene drives the real game into
+// Screenshot scenes behind ?shot=boss|fight|shop|catch. Each scene drives the real game into
 // that state with a fixed seed — casts are aimed and released, bites waited for, fights
 // reeled in the green band, quests progressed, a day sold — so every frame is the game
-// itself, never a mock. The cover is a night fight at the Sunken Wreck.
+// itself, never a mock. The cover is the Old Bellback boss fight at the Sunken Wreck,
+// night, in a downpour front.
 
 import { SPECIES, WATERLINE, WEATHERS } from './config.js';
 import { MODE, beginCharge, nextDay, releaseCast, shopBuy, startDay, stepWorld, tryHook } from './world.js';
@@ -75,7 +76,12 @@ function richAngler(game) {
   game.spotIndex = 1;
   game.ownedSpots = [true, true, false, false];
   game.creelIndex = 1;
-  game.records = { sunperch: 0.82, pike: 2.9, koi: 3.1, moonfin: 1.44, minnow: 0.27, mudwhisker: 2.2 };
+  game.records = { sunperch: 0.82, pike: 2.9, koi: 3.1, moonfin: 1.44, minnow: 0.27, mudwhisker: 2.2, copperfin: 1.18, stormtrout: 2.41, ghostgill: 1.9, tetra: 0.44 };
+  game.honours = [
+    { title: 'First Ghostgill', detail: '1.90 kg at Sunken Wreck', day: 3 },
+    { title: 'New record: Ember Koi', detail: '3.10 kg', day: 2 },
+    { title: 'Half the almanac', detail: 'eight species recorded', day: 2 },
+  ];
   game.totalCaught = 31;
   game.escaped = 6;
   game.snapped = 2;
@@ -96,18 +102,29 @@ function tuneQuests(game, progress) {
 }
 
 export function stageShot(name, game) {
-  if (name === 'bite') {
-    // Morning at the pier: a Marsh Pike closing on the glow grub, BITE splash in the air.
+  if (name === 'fight') {
+    // Light rain at the marsh: a Storm Trout zigzag tell mid-fight, front forecast
+    // in the HUD, quests riding along.
     richAngler(game);
     startDay(game);
-    game.weather = WEATHERS[1];
+    game.weather = WEATHERS[2];
+    game.nextWeather = WEATHERS[3];
+    game.frontTimer = 18;
     game.dayClock = 62;
-    castTo(game, 0.5, 40);
+    castTo(game, 0.55, 40);
     waitForBite(game);
-    const pike = SPECIES.find((s) => s.id === 'pike');
-    game.pendingFish = { species: pike, kg: 2.41, value: 112 };
-    run(game, 0.12); // freeze inside the bite window, rings still expanding
-    game.biteWindow = Math.max(game.biteWindow, 0.6);
+    const trout = SPECIES.find((s) => s.id === 'stormtrout');
+    game.pendingFish = { species: trout, kg: 2.41, value: 140 };
+    tryHook(game);
+    fightFor(game, 1.6);
+    if (game.fight) {
+      game.fight.patternState = 'tell';
+      game.fight.tellTimer = 0.45;
+      game.fight.tension = 64;
+      game.fight.line = 0.4;
+      game.fight.stamina = game.fight.maxStamina * 0.62;
+      game.fight.fishX = 820;
+    }
     tuneQuests(game, [{ done: 1 }, { done: 2 }, { done: 0 }]);
     game.messageTimer = 0;
     return;
@@ -162,14 +179,17 @@ export function stageShot(name, game) {
     game.messageTimer = 0;
     return;
   }
-  // Default and 'fight': the cover — night at the Sunken Wreck, an Ember Koi leaping
-  // against a green-band line, two fish in the creel, quests and log riding along.
+  // Default and 'boss': the cover — night at the Sunken Wreck in a downpour front,
+  // Old Bellback in phase 2 leaping against a green-band line, two fish in the creel,
+  // quests, forecast and log riding along.
   richAngler(game);
   game.spotIndex = 3;
   game.ownedSpots = [true, true, true, true];
   game.coins = 860;
   startDay(game);
-  game.weather = WEATHERS[0];
+  game.weather = WEATHERS[3];
+  game.nextWeather = WEATHERS[2];
+  game.frontTimer = 22;
   game.dayClock = 14;
   catchOne(game, 0.5, -30); // two fish already in the creel, so the log counts the day
   dismissCatch(game);
@@ -177,17 +197,20 @@ export function stageShot(name, game) {
   dismissCatch(game);
   tuneQuests(game, [{ done: 1 }, { done: 2 }, { done: 0 }]);
   game.dayClock = 158.5; // nightfall at the wreck: lantern light, moon road, night fish
-  castTo(game, 0.6, 30);
+  game.weather = WEATHERS[3];
+  castTo(game, 0.72, 30);
   waitForBite(game);
-  const koi = SPECIES.find((s) => s.id === 'koi');
-  game.pendingFish = { species: koi, kg: 2.84, value: 438 };
+  const bellback = SPECIES.find((s) => s.id === 'bellback');
+  game.pendingFish = { species: bellback, kg: 11.4, value: 3648, boss: true };
   tryHook(game);
-  fightFor(game, 2.0); // mid-fight, well before the fish could be landed
+  fightFor(game, 3.0); // into phase 2, well before the boss could be landed
   if (game.fight) {
+    game.fight.bossPhase = 1;
+    game.fight.pattern = 'surge';
     game.fight.leap = 0.45; // just breaking the surface, droplets flying
     game.fight.tension = 58;
     game.fight.line = 0.46;
-    game.fight.stamina = game.fight.maxStamina * 0.55;
+    game.fight.stamina = game.fight.maxStamina * 0.5;
     game.fight.fishX = 860;
     game.fight.patternState = 'active';
     game.fight.activeTimer = 1.2;

@@ -18,7 +18,7 @@ Entered in the make.fun bounty [best-fishing-game-20261213-1200](https://make.fu
   the line itself changes colour with tension — and chain catches for streak bonuses.
 - **Days and quests** — dawn to nightfall in about three minutes. Species favour phases
   of the day (the Lantern Goby rises only after dark), weather changes bite rates, three
-  harbor quests rotate daily, and twelve species from Glass Minnow to the legendary
+  harbor quests rotate daily, and sixteen species from Glass Minnow to the legendary
   Golden Bramblefish fill the catch log.
 - **Harbor shop** — sell the day's catch, then buy rods, bait, creels and new spots
   (Misty Pier, Reed Marsh, Deep Ledge, and the lantern-lit Sunken Wreck). Earn 4,000

@@ -19,12 +19,28 @@ export const PHASES = [
   { name: 'Night', from: 0.93, bite: 1.5, sky: 'night' },
 ];
 
+// Weather fronts roll across the harbor during the day: each front carries a bite
+// multiplier, visible rain and wind, and a forecast line the HUD shows before it lands.
+// Species with a `rain` affinity bite far more often while a wet front is overhead.
 export const WEATHERS = [
-  { name: 'Clear', bite: 1.0, rain: 0, wind: 0.2 },
-  { name: 'Breeze', bite: 1.12, rain: 0, wind: 0.8 },
-  { name: 'Light rain', bite: 1.3, rain: 0.55, wind: 0.4 },
-  { name: 'Downpour', bite: 1.45, rain: 1.0, wind: 1.0 },
+  { name: 'Clear', bite: 1.0, rain: 0, wind: 0.2, front: 'glass-calm water, honest bites' },
+  { name: 'Breeze', bite: 1.12, rain: 0, wind: 0.8, front: 'a working breeze ruffles the surface' },
+  { name: 'Light rain', bite: 1.3, rain: 0.55, wind: 0.4, front: 'rain rings wake the shallows' },
+  { name: 'Downpour', bite: 1.45, rain: 1.0, wind: 1.0, front: 'a downpour — storm fish rise' },
 ];
+
+// The boss of the Sunken Wreck: a multi-phase fight. Each phase fights with a different
+// pattern, so the angler must re-read the tell twice before the fish tires.
+export const BOSS = {
+  speciesId: 'bellback',
+  spotId: 'wreck',
+  chance: 0.16, // share of deep night bites at the wreck that are the boss
+  phases: [
+    { until: 0.66, pattern: 'dive', shout: 'PHASE 1 — IT DIVES' },
+    { until: 0.33, pattern: 'surge', shout: 'PHASE 2 — IT SURGES' },
+    { until: 0.0, pattern: 'zigzag', shout: 'FINAL PHASE — IT THRASHES' },
+  ],
+};
 
 // Species: rarity weight in the pick, weight range in kg, coins per kg, preferred depth band
 // (0 shallow, 1 mid, 2 deep), favourite phase index, fight strength and fight pattern
@@ -45,16 +61,20 @@ export const SPECIES = [
   { id: 'lantern', name: 'Lantern Goby', rarity: 3.4, kg: [0.4, 1.4], price: 120, depth: 2, phase: 5, fight: 0.6, fightPattern: 'dive', body: 2.3, tail: 0.5, fin: 0.4, jaw: 'round', whiskers: false, pattern: 'lantern', nightOnly: true, colors: ['#ffd9a0', '#8a6a3a', '#fff6da'] },
   { id: 'koi', name: 'Ember Koi', rarity: 2.2, kg: [1.0, 3.6], price: 150, depth: 1, phase: 4, fight: 0.9, fightPattern: 'zigzag', body: 2.3, tail: 0.8, fin: 0.4, jaw: 'round', whiskers: true, pattern: 'blotch', colors: ['#ff8a4d', '#d63c2a', '#fff3e0'] },
   { id: 'bramble', name: 'Golden Bramblefish', rarity: 0.8, kg: [2.0, 6.0], price: 260, depth: 2, phase: 0, fight: 1.15, fightPattern: 'surge', body: 2.1, tail: 0.85, fin: 0.65, jaw: 'round', whiskers: false, pattern: 'glow', colors: ['#ffd94d', '#c98f12', '#fff3b0'] },
+  { id: 'copperfin', name: 'Copperfin', rarity: 18, kg: [0.3, 1.3], price: 28, depth: 1, phase: 3, fight: 0.5, fightPattern: 'steady', body: 2.0, tail: 0.7, fin: 0.45, jaw: 'round', whiskers: false, pattern: 'band', colors: ['#d98a4b', '#9c5a2e', '#ffe0bd'] },
+  { id: 'stormtrout', name: 'Storm Trout', rarity: 7, kg: [0.7, 2.8], price: 58, depth: 1, phase: 1, fight: 0.8, fightPattern: 'zigzag', rain: 3.2, body: 2.5, tail: 0.65, fin: 0.4, jaw: 'pointed', whiskers: false, pattern: 'spots', colors: ['#8fb7c9', '#4a7086', '#e6f4fa'] },
+  { id: 'ghostgill', name: 'Ghostgill', rarity: 2.6, kg: [0.6, 2.2], price: 135, depth: 2, phase: 5, fight: 0.72, fightPattern: 'dive', nightOnly: true, body: 2.2, tail: 0.95, fin: 0.5, jaw: 'round', whiskers: false, pattern: 'glow', colors: ['#d9e6dd', '#7d9b8a', '#f4fff8'] },
+  { id: 'bellback', name: 'Old Bellback', rarity: 0.5, kg: [8.0, 14.0], price: 320, depth: 2, phase: 5, fight: 1.35, fightPattern: 'dive', nightOnly: true, boss: true, body: 2.0, tail: 0.75, fin: 0.6, jaw: 'round', whiskers: true, pattern: 'blotch', colors: ['#5a6b4f', '#33402c', '#cfe0b8'] },
 ];
 
 // Spots: unlock price, which species live there (multiplier per species id), scenery key and
 // a depth profile — where along the cast the mid and deep bands begin, so each spot fishes
 // differently. The Sunken Wreck is fished by lantern light: night rules apply there all day.
 export const SPOTS = [
-  { id: 'pier', name: 'Misty Pier', price: 0, scenery: 'pier', depthProfile: { mid: 0.38, deep: 0.72 }, note: 'Calm shallows. Perch and minnows all day.', pool: { minnow: 1.4, sunperch: 1.4, tetra: 0.8, sailfin: 1.0, mudwhisker: 0.6, pike: 0.5, stonejaw: 0.3, eel: 0.2, moonfin: 0.3, lantern: 0.5, koi: 0.4, bramble: 0.1 } },
-  { id: 'marsh', name: 'Reed Marsh', price: 220, scenery: 'marsh', depthProfile: { mid: 0.52, deep: 0.86 }, note: 'Reeds and still pools. Pike hunt at dusk.', pool: { minnow: 0.8, sunperch: 1.0, tetra: 1.2, sailfin: 1.3, mudwhisker: 1.2, pike: 1.6, stonejaw: 0.6, eel: 1.0, moonfin: 0.8, lantern: 0.4, koi: 1.2, bramble: 0.4 } },
-  { id: 'ledge', name: 'Deep Ledge', price: 650, scenery: 'ledge', depthProfile: { mid: 0.3, deep: 0.55 }, note: 'A rocky drop-off. Heavy fish, hard fights.', pool: { minnow: 0.4, sunperch: 0.5, tetra: 0.7, sailfin: 0.6, mudwhisker: 1.3, pike: 0.9, stonejaw: 1.7, eel: 1.3, moonfin: 1.2, lantern: 0.8, koi: 0.8, bramble: 1.2 } },
-  { id: 'wreck', name: 'Sunken Wreck', price: 900, scenery: 'wreck', night: true, depthProfile: { mid: 0.44, deep: 0.74 }, note: 'Lantern light on a drowned hull. Night fish rise.', pool: { minnow: 0.5, sunperch: 0.4, tetra: 0.9, sailfin: 0.5, mudwhisker: 1.4, pike: 0.8, stonejaw: 1.2, eel: 1.6, moonfin: 1.5, lantern: 2.2, koi: 0.7, bramble: 1.0 } },
+  { id: 'pier', name: 'Misty Pier', price: 0, scenery: 'pier', depthProfile: { mid: 0.38, deep: 0.72 }, note: 'Calm shallows. Perch and minnows all day.', pool: { minnow: 1.4, sunperch: 1.4, tetra: 0.8, sailfin: 1.0, mudwhisker: 0.6, pike: 0.5, stonejaw: 0.3, eel: 0.2, moonfin: 0.3, lantern: 0.5, koi: 0.4, bramble: 0.1, copperfin: 1.1, stormtrout: 0.5, ghostgill: 0.3, bellback: 0 } },
+  { id: 'marsh', name: 'Reed Marsh', price: 220, scenery: 'marsh', depthProfile: { mid: 0.52, deep: 0.86 }, note: 'Reeds and still pools. Pike hunt at dusk.', pool: { minnow: 0.8, sunperch: 1.0, tetra: 1.2, sailfin: 1.3, mudwhisker: 1.2, pike: 1.6, stonejaw: 0.6, eel: 1.0, moonfin: 0.8, lantern: 0.4, koi: 1.2, bramble: 0.4, copperfin: 1.0, stormtrout: 1.3, ghostgill: 0.5, bellback: 0 } },
+  { id: 'ledge', name: 'Deep Ledge', price: 650, scenery: 'ledge', depthProfile: { mid: 0.3, deep: 0.55 }, note: 'A rocky drop-off. Heavy fish, hard fights.', pool: { minnow: 0.4, sunperch: 0.5, tetra: 0.7, sailfin: 0.6, mudwhisker: 1.3, pike: 0.9, stonejaw: 1.7, eel: 1.3, moonfin: 1.2, lantern: 0.8, koi: 0.8, bramble: 1.2, copperfin: 0.7, stormtrout: 0.9, ghostgill: 1.0, bellback: 0 } },
+  { id: 'wreck', name: 'Sunken Wreck', price: 900, scenery: 'wreck', night: true, depthProfile: { mid: 0.44, deep: 0.74 }, note: 'Lantern light on a drowned hull. Night fish rise.', pool: { minnow: 0.5, sunperch: 0.4, tetra: 0.9, sailfin: 0.5, mudwhisker: 1.4, pike: 0.8, stonejaw: 1.2, eel: 1.6, moonfin: 1.5, lantern: 2.2, koi: 0.7, bramble: 1.0, copperfin: 0.5, stormtrout: 0.6, ghostgill: 1.8, bellback: 1.0 } },
 ];
 
 // Rods: cast reach in pixels past the dock, tension control (wider green zone), reel speed.

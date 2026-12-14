@@ -3,9 +3,9 @@
 // the full catch log, the harbor shop with its quest board, and the title screen.
 // One clear job: every interface surface, kept at the edges and out of the water.
 
-import { BAITS, CREEL_UPGRADES, DEPTH_BANDS, DOCK_X, FIGHT, FIGHT_TELLS, GOAL_COINS, RODS, SPECIES, SPOTS, VIEW, WATERLINE } from './config.js';
+import { BAITS, BOSS, CREEL_UPGRADES, DEPTH_BANDS, DOCK_X, FIGHT, FIGHT_TELLS, GOAL_COINS, RODS, SPECIES, SPOTS, VIEW, WATERLINE } from './config.js';
 import { clamp } from './random.js';
-import { MODE, castTarget, creelSlots, currentBait, currentRod, currentSpot, dayFraction, phaseAt } from './world.js';
+import { MODE, almanacSummary, castTarget, creelSlots, currentBait, currentRod, currentSpot, dayFraction, phaseAt } from './world.js';
 import { drawFishBody, drawFishGlyph } from './render-fish.js';
 import { questLabel, questProgressText, questShortLabel, questsDoneCount, previewTomorrowQuests } from './quests.js';
 
@@ -41,6 +41,9 @@ export function drawHud(ctx, game) {
   ctx.font = `700 16px ${FONT}`;
   ctx.fillStyle = '#ffd98a';
   ctx.fillText(`${spot.name} · ${game.weather.name}`, 28, 60);
+  ctx.font = `700 13px ${FONT}`;
+  ctx.fillStyle = '#9fd8ef';
+  ctx.fillText(`front in ${Math.max(0, Math.ceil(game.frontTimer))}s: ${game.nextWeather.name} · bites ×${game.nextWeather.bite.toFixed(2)}`, 458, 66);
   // Day clock arc.
   const cx = 430;
   const cy = 41;
@@ -199,6 +202,18 @@ export function drawFightMeter(ctx, game) {
   ctx.font = `800 15px ${FONT}`;
   ctx.fillStyle = '#ffd98a';
   ctx.fillText(`${fight.species.name}`, x + w / 2, y + h + 26);
+  if (fight.boss) {
+    // Boss phase pips: three phases, lit as each one falls.
+    ctx.font = `900 13px ${FONT}`;
+    ctx.fillStyle = '#ff8a7a';
+    ctx.fillText(BOSS.phases[fight.bossPhase].shout, x + w / 2, y + h + 100);
+    for (let i = 0; i < BOSS.phases.length; i += 1) {
+      ctx.fillStyle = i <= fight.bossPhase ? '#ff8a7a' : 'rgba(255,255,255,0.25)';
+      ctx.beginPath();
+      ctx.arc(x + w / 2 - 22 + i * 22, y + h + 112, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.fillStyle = 'rgba(255,255,255,0.2)';
   ctx.fillRect(x - 46, y + h + 34, w + 92, 9);
   ctx.fillStyle = '#ff9a5c';
@@ -468,7 +483,8 @@ export function drawShop(ctx, game) {
     shopRow(ctx, x + 24, ly - 36, colW, `${i + 5}. ${bait.name}${game.baitIndex === i ? '  ✓' : ''}`, bait.note, bait.price === 0 ? 'free' : `${bait.price} ◉ / ${bait.pack}`, game.baitIndex === i);
   });
   ly += 24;
-  shopHeader(ctx, x + 24, ly, 'SPECIES RECORDS');
+  const almanac = almanacSummary(game);
+  shopHeader(ctx, x + 24, ly, `ALMANAC — ${almanac.known}/${almanac.total} species recorded${almanac.bossLanded > 0 ? ' · boss landed ✓' : ''}`);
   ly += 20;
   ctx.font = `700 13px ${FONT}`;
   const known = SPECIES.filter((s) => game.records[s.id]).sort((a, b) => game.records[b.id] - game.records[a.id]).slice(0, 4);
@@ -482,6 +498,19 @@ export function drawShop(ctx, game) {
     drawFishBody(ctx, s, x + 48 + col * 262, ly + row * 26, 40, 1, { time: game.time });
     ctx.fillStyle = '#ffffff';
     ctx.fillText(`${s.name} ${game.records[s.id].toFixed(2)}kg`, x + 76 + col * 262, ly + 5 + row * 26);
+  });
+  ly += 52;
+  ctx.font = `900 13px ${FONT}`;
+  ctx.fillStyle = '#ffd98a';
+  ctx.fillText('HONOURS', x + 24, ly);
+  ctx.font = `700 12px ${FONT}`;
+  if (almanac.honours.length === 0) {
+    ctx.fillStyle = '#cfeeff';
+    ctx.fillText('No honours yet — first catches and records earn them.', x + 24, ly + 16);
+  }
+  almanac.honours.slice(0, 3).forEach((honour, i) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`★ ${honour.title} — ${honour.detail} (day ${honour.day})`, x + 24, ly + 16 + i * 15);
   });
 
   let ry = y + 110;

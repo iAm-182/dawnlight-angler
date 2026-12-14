@@ -3,7 +3,7 @@
 // and the fish swimming under the surface. Pure state and stepping — drawing lives in
 // render.js and its render-*.js modules.
 
-import { BAITS, CREEL_UPGRADES, DAY_SECONDS, DEPTH_BANDS, DOCK_X, FIGHT, PHASES, RODS, SPECIES, SPOTS, VIEW, WATERLINE, WEATHERS } from './config.js';
+import { BAITS, BOSS, CREEL_UPGRADES, DAY_SECONDS, DEPTH_BANDS, DOCK_X, FIGHT, PHASES, RODS, SPECIES, SPOTS, VIEW, WATERLINE, WEATHERS } from './config.js';
 import { clamp, makeRng, pickWeighted, range } from './random.js';
 import { applyCatchToQuests, makeDailyQuests, questLabel } from './quests.js';
 
@@ -40,6 +40,10 @@ export function createGame(seed) {
     day: 1,
     dayClock: 0, // seconds into the current day
     weather: WEATHERS[0],
+    nextWeather: WEATHERS[1], // the front the forecast names, rolling in on frontTimer
+    frontTimer: 40, // seconds until the next weather front lands
+    honours: [], // almanac honours earned: { title, detail, day }
+    bossLanded: 0,
     mode: MODE.TITLE,
     coins: 60,
     lifetimeCoins: 0,
@@ -144,9 +148,20 @@ export function splash(game, x, big = false) {
   if (game.bobber) game.bobber.ripple = 1;
 }
 
+// Weather fronts: the forecast names the next front, the front lands on its timer,
+// and the bite table changes with it — wet fronts wake rain-loving species.
+export function rollFront(game) {
+  game.weather = game.nextWeather;
+  game.nextWeather = WEATHERS[Math.floor(game.rng() * WEATHERS.length)];
+  game.frontTimer = range(game.rng, 34, 56);
+  say(game, `Front lands: ${game.weather.name} — ${game.weather.front}. Bites ×${game.weather.bite.toFixed(2)}.`, 3.0);
+}
+
 export function startDay(game) {
   game.dayClock = 0;
   game.weather = WEATHERS[Math.floor(game.rng() * WEATHERS.length)];
+  game.nextWeather = WEATHERS[Math.floor(game.rng() * WEATHERS.length)];
+  game.frontTimer = range(game.rng, 30, 48);
   game.mode = MODE.AIM;
   game.cast = null;
   game.bobber = null;
@@ -220,13 +235,21 @@ function chooseFish(game, band) {
   const bait = currentBait(game);
   const { index: phaseIndex } = phaseAt(dayFraction(game));
   const night = isNightNow(game);
+  // The boss: deep night water at the Sunken Wreck sometimes holds Old Bellback.
+  if (spot.id === BOSS.spotId && night && band === 2 && game.rng() < BOSS.chance) {
+    const boss = SPECIES.find((s) => s.id === BOSS.speciesId);
+    const kg = Math.round(range(game.rng, boss.kg[0], boss.kg[1]) * 100) / 100;
+    return { species: boss, kg, value: Math.round(kg * boss.price), boss: true };
+  }
   const entries = SPECIES.map((species) => {
     let weight = species.rarity * (spot.pool[species.id] ?? 0.5);
     if (species.nightOnly && !night) weight = 0; // the Lantern Goby rises only after dark
+    if (species.boss) weight = 0; // the boss only comes through the boss roll above
     if (species.depth === band) weight *= 2.4;
     else if (Math.abs(species.depth - band) === 2) weight *= 0.25;
     if (species.phase === phaseIndex) weight *= 1.9;
     if (species.rarity <= 6) weight *= bait.rare;
+    if (species.rain && game.weather.rain > 0) weight *= species.rain * game.weather.rain;
     return { value: species, weight };
   }).filter((entry) => entry.weight > 0);
   const species = pickWeighted(game.rng, entries);
@@ -259,9 +282,11 @@ export function tryHook(game) {
     const fish = game.pendingFish;
     game.fight = {
       species: fish.species, kg: fish.kg, value: fish.value,
+      boss: fish.boss === true,
+      bossPhase: 0,
       tension: 46, stamina: 55 + fish.species.fight * 55, maxStamina: 55 + fish.species.fight * 55,
       line: 0.25,
-      pattern: fish.species.fightPattern,
+      pattern: fish.boss ? BOSS.phases[0].pattern : fish.species.fightPattern,
       patternState: 'idle', // idle -> tell (telegraph) -> active -> idle
       patternTimer: range(game.rng, 1.4, 2.6),
       tellTimer: 0,
@@ -272,7 +297,8 @@ export function tryHook(game) {
     game.biteWindow = 0;
     game.mode = MODE.FIGHT;
     splash(game, game.bobber.x, true);
-    say(game, `${fish.species.name} on the line! ${fish.species.fightPattern === 'steady' ? 'Hold the green band.' : 'Watch for its tell.'}`, 2.4);
+    if (fish.boss) say(game, `OLD BELLBACK! ${BOSS.phases[0].shout}. Three phases — re-read the tell each time.`, 3.2);
+    else say(game, `${fish.species.name} on the line! ${fish.species.fightPattern === 'steady' ? 'Hold the green band.' : 'Watch for its tell.'}`, 2.4);
     return true;
   }
   // Hooking at a nibble scares the fish away — reading the bite matters.
@@ -300,10 +326,12 @@ function landFish(game) {
   game.lastCatch = caught;
   game.totalCaught += 1;
   game.log.unshift(caught);
+  const firstOfSpecies = !game.records[fight.species.id];
   if (!game.records[fight.species.id] || fight.kg > game.records[fight.species.id]) {
     game.records[fight.species.id] = fight.kg;
     caught.newRecord = true;
   }
+  awardHonours(game, caught, firstOfSpecies);
   if (game.creel.length < creelSlots(game)) game.creel.push(caught);
   else caught.released = true;
   const completed = applyCatchToQuests(game, caught);
@@ -319,6 +347,33 @@ function landFish(game) {
   game.rings.push({ x: DOCK_X + 120, t: 0, big: true });
 }
 
+// Almanac honours: the record book the shop page shows — first catches, records,
+// streaks, the boss, and the sixteen-species completion line.
+function awardHonours(game, caught, firstOfSpecies) {
+  const add = (title, detail) => {
+    if (!game.honours.some((h) => h.title === title)) game.honours.unshift({ title, detail, day: game.day });
+  };
+  if (caught.species.boss) {
+    game.bossLanded += 1;
+    add('Boss landed', `Old Bellback, ${caught.kg.toFixed(2)} kg, all three phases read`);
+  }
+  if (firstOfSpecies) add(`First ${caught.species.name}`, `${caught.kg.toFixed(2)} kg at ${currentSpot(game).name}`);
+  else if (caught.newRecord) add(`New record: ${caught.species.name}`, `${caught.kg.toFixed(2)} kg`);
+  if (game.streak === 5) add('Five in a row', 'a streak of five without a loss');
+  const known = Object.keys(game.records).length;
+  if (known === SPECIES.length) add('Full almanac', `all ${SPECIES.length} species recorded`);
+  else if (known === 8) add('Half the almanac', 'eight species recorded');
+}
+
+export function almanacSummary(game) {
+  return {
+    known: Object.keys(game.records).length,
+    total: SPECIES.length,
+    honours: game.honours.slice(0, 4),
+    bossLanded: game.bossLanded,
+  };
+}
+
 function loseFish(game, reason) {
   game.fight = null;
   game.bobber = null;
@@ -326,6 +381,25 @@ function loseFish(game, reason) {
   game.streak = 0;
   if (reason === 'snap') { game.snapped += 1; say(game, 'The line snapped! Ease off when it surges. Streak lost.', 2.6); }
   else { game.escaped += 1; say(game, 'It shook free — too much slack. Streak lost.', 2.6); }
+}
+
+// Boss phase changes: at each stamina threshold the boss swaps its fight pattern
+// and the panel shouts the new phase, so the angler must re-read the tell.
+function stepBossPhase(game) {
+  const fight = game.fight;
+  if (!fight || !fight.boss) return;
+  const frac = fight.stamina / fight.maxStamina;
+  const next = BOSS.phases.findIndex((p) => frac > p.until);
+  const phase = next === -1 ? BOSS.phases.length - 1 : next;
+  if (phase !== fight.bossPhase) {
+    fight.bossPhase = phase;
+    fight.pattern = BOSS.phases[phase].pattern;
+    fight.patternState = 'tell';
+    fight.tellTimer = 0.6;
+    fight.leap = 1;
+    splash(game, fight.fishX, true);
+    say(game, `${BOSS.phases[phase].shout} — now it ${fight.pattern === 'surge' ? 'surges' : fight.pattern === 'dive' ? 'dives' : 'thrashes'}.`, 2.6);
+  }
 }
 
 function stepFightPattern(game, dt) {
@@ -397,6 +471,8 @@ export function stepWorld(game, dt, input) {
 
   game.dayClock += dt;
   if (game.dayClock >= DAY_SECONDS) { endDay(game); return; }
+  game.frontTimer -= dt;
+  if (game.frontTimer <= 0) rollFront(game);
 
   if (game.mode === MODE.AIM) {
     // Aim: A/D keys walk the cast left and right; the mouse points it directly.
@@ -459,6 +535,7 @@ export function stepWorld(game, dt, input) {
     const greenLow = FIGHT.greenLow - (rod.control - 1) * 14;
     const greenHigh = FIGHT.greenHigh + (rod.control - 1) * 14;
 
+    stepBossPhase(game);
     stepFightPattern(game, dt);
 
     if (input.reeling) fight.tension += FIGHT.reelGain * rod.reel * dt;
